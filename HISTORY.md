@@ -5,7 +5,7 @@ Completed work log. Newest first. Each entry references the PR(s) that delivered
 ## 2026-07
 
 ### Self-resolving CLI launcher — `link-cli` survives plugin updates — 2026-07-02
-**PR:** _pending_ (branch `fix/self-resolving-cli-launcher`)
+**PR:** [#7](https://github.com/AkaLab-Tech/neon-integration/pull/7) — branch `fix/self-resolving-cli-launcher`
 
 `atelier-neon link-cli` symlinked `~/.local/bin/atelier-neon` to the script's
 resolved path. Run from Claude Code's plugin cache that path is versioned
