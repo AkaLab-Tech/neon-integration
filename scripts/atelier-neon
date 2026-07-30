@@ -170,7 +170,45 @@ cmd_connstr() {
   printf 'warning: output contains live credentials — never write it to a tracked file or logs\n' >&2
   nrun_scoped connection-string "$@"
 }
-cmd_branch_create()  { nrun_scoped branches create "$@"; }
+
+# neonctl's `branches create` / `projects create` reject a bare positional
+# name (they only accept --name) even though this wrapper documents one for
+# UX (`branch-create [name]` — the name comes first). Only a leading bare arg
+# ($1 not starting with "-") is a mapping candidate: map it to `--name $1`
+# and pass the rest through verbatim. If $1 already starts with "-" (e.g. a
+# flag like --parent, or an explicit --name/--name=value), nothing is
+# mapped — everything is passed through untouched, since neonctl's own flags
+# (--parent <branch>, etc.) take separate-value arguments that must never be
+# mistaken for the name. MAPPED_NAME still carries the resolved name (from a
+# leading bare arg, or extracted out of a leading --name/--name=value) for
+# callers that need it for messaging. bash 3.2 safe (no associative arrays).
+_map_name_positional() {
+  MAPPED_ARGS=()
+  MAPPED_NAME=""
+  if [ "$#" -gt 0 ]; then
+    case "$1" in
+      --name=*)
+        MAPPED_NAME="${1#--name=}"
+        ;;
+      --name)
+        [ "$#" -ge 2 ] && MAPPED_NAME="$2"
+        ;;
+      -*)
+        ;;
+      *)
+        MAPPED_ARGS+=(--name "$1")
+        MAPPED_NAME="$1"
+        shift
+        ;;
+    esac
+  fi
+  MAPPED_ARGS+=("$@")
+}
+
+cmd_branch_create() {
+  _map_name_positional "$@"
+  nrun_scoped branches create ${MAPPED_ARGS+"${MAPPED_ARGS[@]}"}
+}
 
 # Confirmation gate for destructive/costly commands. Requires an explicit
 # --yes flag or an interactive y/N answer on a TTY; non-interactive without
@@ -224,8 +262,9 @@ cmd_branch_delete() {
 
 cmd_project_create() {
   _split_yes "$@"
-  _confirm_gated "project-create" "create a new Neon project (incurs cost)${ARGS_REST[0]:+: ${ARGS_REST[0]}}" "$ARGS_YES"
-  nrun projects create ${ARGS_REST+"${ARGS_REST[@]}"}
+  _map_name_positional ${ARGS_REST+"${ARGS_REST[@]}"}
+  _confirm_gated "project-create" "create a new Neon project (incurs cost)${MAPPED_NAME:+: ${MAPPED_NAME}}" "$ARGS_YES"
+  nrun projects create ${MAPPED_ARGS+"${MAPPED_ARGS[@]}"}
 }
 
 cmd_project_delete() {
